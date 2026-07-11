@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body  {
+            text-align: center;
+        }
+        h1 {
+            padding: 10px;
+            
+            background-color: rgb(238, 238, 238);
+        }
+       
+        input{
+            width: 30px;
+            height: 20px;
+        }
+        .stationList {
+            padding: 15px;
+            margin: 15px;
+            border: 1px solid rgb(215, 215, 215);
+        }
+        .stationList table {
+            margin: 10px auto;
+        }
+        .station {
+            margin: 8px;
+            padding: 7px;
+            border: 1px solid rgb(216, 216, 216);
+            border-radius: 5px;
+            background-color: rgb(240, 245, 255);
+            color: rgb(57, 57, 57);
+        }
+        .station span {
+            height: 30px;
+            width: 30px;
+            font-size: 20px;
+            float: right;
+            cursor: pointer;
+            color: rgb(134, 31, 202);
+        }
+        .stationList input {
+            font-size: 16px; 
+            margin: 10px;
+            width: 45px;
+            height: 20px;
+        }
+        button {
+            margin: 5px;
+            padding: 5px;
+            font-size: 16px;
+
+        }
+
+    </style>
+</head>
+<body>
+    <h1>出门时间计算器</h1>
+    <h2>最佳出门时间：</h2>
+    
+    
+    <div class="stationList">
+        <div>目标到达时间: <input type="text" id="targetArrivalHour">时<input type="text" id="targetArrivalMinute">分</div>
+        <div>从家到下一站点用时：<input type="text" id="homeToNextStationTime">分</div>
+       
+    
+    </div>
+  
+    
+
+
+    <button id ="addStation">添加站点</button>
+    <button id="save">保存模板</button>
+    <button id="calculate">计算</button>
+   
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const stationList = document.querySelector(".stationList");
+            // Load saved station data from localStorage
+            const savedData = localStorage.getItem("stationData");
+            // 逐个渲染到页面
+            if (savedData) {
+                const stations = JSON.parse(savedData);
+                stations.forEach(station => {
+                    const stationDiv = document.createElement("div");
+                    stationDiv.className = "station";
+                    stationDiv.innerHTML = `
+                        <span class = "removeStation">X</span>
+                        <table>
+                            <tr>
+                                <td>站点名称：</td>
+                                <td><input type="text" value="${station.name}"></td>
+                            </tr>
+                            <tr>
+                                <td>下一班距今:</td>
+                                <td><input type="text" id="nextDeparture" value=""></td>
+                            </tr>
+                            <tr>
+                                <td>行车间隔:</td>
+                                <td><input type="text" id="interval" value="${station.interval}"></td>
+                            </tr>
+                            <tr>
+                                <td>到下一站用时:</td>
+                                <td><input type="text" id="connectionTime" value="${station.connectionTime}"></td>
+                            </tr>
+                        </table>
+                    `;
+                    stationList.appendChild(stationDiv);
+                });
+            }
+    
+        })
+        document.getElementById("addStation").addEventListener("click", function() {
+            const stationDiv = document.createElement("div");
+            stationDiv.className = "station";
+            stationDiv.innerHTML = `
+                <span class = "removeStation">X</span>
+                <table>
+                    <tr>
+                        <td>站点名称：</td>
+                        <td><input type="text" ></td>
+                    </tr>
+                    <tr>
+                        <td>下一班距今:</td>
+                        <td><input type="text" id="nextDeparture">分</td>
+                    </tr>
+                    <tr>
+                        <td>行车间隔:</td>
+                        <td><input type="text" id="interval"></td>
+                    </tr>
+                    <tr>
+                        <td>到下一站用时:</td>
+                        <td><input type="text" id="connectionTime"></td>
+                    </tr>
+                </table>
+    
+              
+            `;
+            document.querySelector(".stationList").appendChild(stationDiv);
+        });
+        document.getElementById("calculate").addEventListener("click", function() {
+            
+            const now = new Date().getHours() * 3600 + new Date().getMinutes() * 60 + new Date().getSeconds();
+            const stations = document.querySelectorAll(".station");
+            // 转换成秒数
+            const targetArrivalTime = parseInt(document.getElementById("targetArrivalHour").value) * 3600 + parseInt(document.getElementById("targetArrivalMinute").value) * 60;
+            
+            if (isNaN(targetArrivalTime)) {
+                alert("请输入有效的目标到达时间");
+                return;
+            }
+
+            let latestArrival = targetArrivalTime;
+
+            for (let i = stations.length - 1; i >= 0; i--) {
+                const nextDeparture = parseInt(stations[i].querySelector('#nextDeparture').value) * 60 + now; // 假设输入的是秒数
+                if (isNaN(nextDeparture)) {
+                    continue;
+                }
+                const interval = parseInt(stations[i].querySelector('#interval').value) * 60;
+                const connectionTime = parseInt(stations[i].querySelector('#connectionTime').value) * 60;
+
+                latestArrival = latestArrival - connectionTime;  // 最晚乘车时间
+
+                let actualDeparture = nextDeparture;
+                // 计算实际要搭上的班次
+                while (actualDeparture + interval < latestArrival) {
+                    actualDeparture += interval;
+                }
+                
+                // 最晚到达该站点的时间
+                latestArrival = actualDeparture;
+                console.log(`站点 ${i + 1}: 乘车时间 = ${Math.floor(latestArrival/3600)}:${Math.floor((latestArrival%3600)/60) < 10 ? '0' + Math.floor((latestArrival%3600)/60) : Math.floor((latestArrival%3600)/60)}`);
+
+            }
+           
+            latestArrival -= parseInt(document.getElementById("homeToNextStationTime").value) * 60; // 减去从家到下一站点的时间
+
+             if (isNaN(latestArrival)) {
+                alert("请输入全部有效信息");
+                return;
+            }
+            // 显示结果
+            const hours = Math.floor(latestArrival / 3600);
+            let minutes = Math.floor((latestArrival % 3600) / 60);
+            minutes = minutes < 10 ? '0' + minutes : minutes; // 格式化分钟
+            document.querySelector("h2").textContent = `最佳出门时间: ${hours} 时 ${minutes} 分`;
+            if (latestArrival < now) {
+                alert("你已经错过了最佳出门时间！");
+            }
+            
+
+        });
+        document.querySelector(".stationList").addEventListener("click", function(event) {
+            if (event.target.classList.contains("removeStation")) {
+                event.target.parentElement.remove();
+            }
+        });
+        document.getElementById("save").addEventListener("click", function() {
+            const stations = document.querySelectorAll(".station");
+            const stationData = [];
+            stations.forEach(station => {
+                const name = station.querySelector('input[type="text"]').value;
+                const nextDeparture = station.querySelector('#nextDeparture').value;
+                const interval = station.querySelector('#interval').value;
+                const connectionTime = station.querySelector('#connectionTime').value;
+                stationData.push({ name, nextDeparture, interval, connectionTime });
+            });
+            localStorage.setItem("stationData", JSON.stringify(stationData));
+            alert("模板已保存！");
+        });
+    </script>
+</body>
+</html>
